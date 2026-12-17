@@ -1,12 +1,23 @@
-// Guarda o app no celular para abrir sem internet.
+﻿// Guarda o app no celular para abrir sem internet.
 // Estratégia: abre NA HORA com a cópia guardada e busca a versão nova
-// em segundo plano (ela aparece na próxima vez que o app for aberto).
-// Ao mudar algum arquivo do app, aumente o número da versão abaixo.
-const CACHE = 'cargas-v3';
+// em segundo plano. Quando sai uma versão nova deste arquivo, o app
+// baixa tudo de novo (sem usar cache do navegador) e se recarrega sozinho.
+// Ao mudar algum arquivo do app, aumente o número da versão abaixo
+// (e a constante VERSION no index.html).
+const CACHE = 'cargas-v5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.all(FILES.map((f) =>
+        fetch(new Request(f, { cache: 'reload' })).then((res) => {
+          if (!res.ok) throw new Error(f + ' ' + res.status);
+          return c.put(f, res);
+        })
+      )))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -23,11 +34,11 @@ self.addEventListener('fetch', (e) => {
 
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    // Abrir o app (navegação) sempre usa a página principal guardada.
-    const key = req.mode === 'navigate' ? './' : req;
+    const isPage = req.mode === 'navigate';
+    const key = isPage ? './' : req;
     const cached = await cache.match(key, { ignoreSearch: true });
 
-    const update = fetch(req)
+    const update = fetch(isPage ? new Request('./', { cache: 'no-cache' }) : new Request(req, { cache: 'no-cache' }))
       .then((res) => {
         if (res && res.ok) cache.put(key, res.clone());
         return res;
@@ -35,7 +46,7 @@ self.addEventListener('fetch', (e) => {
       .catch(() => null);
 
     if (cached) {
-      e.waitUntil(update); // atualiza em segundo plano, sem fazer você esperar
+      e.waitUntil(update);
       return cached;
     }
     const fresh = await update;
