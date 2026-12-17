@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -117,6 +117,7 @@ h1{margin:0;font-size:34px;font-weight:800;letter-spacing:-.02em}
 (function(){
 'use strict';
 var KEY='cargas-v1';
+var VERSION='5';
 var GROUPS=[
   {id:'biceps',name:'Bíceps',bg:'#2B2440',fg:'#C4B0FF',icon:'<path d="M4 19c0-5 1.5-8.5 4-11l2.5-3c1-1 2.6-.6 2.6.9V8"/><path d="M13 8c2.8 0 5.2 1.6 6 4.2.8 2.9-.8 6.8-4.5 6.8H4"/><path d="M9.5 13.5c1.2-1.2 3-1.5 4.5-.8"/>',
    ex:['Rosca direta','Rosca martelo','Rosca alternada','Rosca Scott','Rosca concentrada']},
@@ -206,7 +207,7 @@ function renderHub(){
     prs.forEach(function(p){html+='<div class="prrow"><span>'+esc(p.name)+'</span><b>'+fmt(p.kg)+' kg ↑</b></div>';});
     html+='</section>';
   }
-  html+='</main>';
+  html+='<div class="spacer"></div><p class="hint" style="margin:0;font-size:12px">Versão '+VERSION+'</p></main>';
   app.innerHTML=html;
   app.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){location.hash='#/g/'+b.dataset.go;};});
   window.scrollTo(0,0);
@@ -375,7 +376,19 @@ function toast(msg,action){
 load();
 window.addEventListener('hashchange',render);
 render();
-if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){});}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='127.0.0.1')){
+  var hadController=!!navigator.serviceWorker.controller,reloading=false;
+  // Quando uma versão nova assume, recarrega para mostrar ela (se não houver painel aberto).
+  navigator.serviceWorker.addEventListener('controllerchange',function(){
+    if(!hadController||reloading)return;
+    if(sheetEl){hadController=false;toast('Versão nova pronta: feche e abra o app');return;}
+    reloading=true;location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(function(reg){
+    reg.update().catch(function(){});
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')reg.update().catch(function(){});});
+  }).catch(function(){});
+}
 })();
 </script>
 </body>
