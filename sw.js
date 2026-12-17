@@ -2,7 +2,7 @@
 // Estratégia: abre NA HORA com a cópia guardada e busca a versão nova
 // em segundo plano (ela aparece na próxima vez que o app for aberto).
 // Ao mudar algum arquivo do app, aumente o número da versão abaixo.
-const CACHE = 'cargas-v2';
+const CACHE = 'cargas-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
