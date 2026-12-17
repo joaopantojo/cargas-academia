@@ -1,6 +1,8 @@
 // Guarda o app no celular para abrir sem internet.
+// Estratégia: abre NA HORA com a cópia guardada e busca a versão nova
+// em segundo plano (ela aparece na próxima vez que o app for aberto).
 // Ao mudar algum arquivo do app, aumente o número da versão abaixo.
-const CACHE = 'cargas-v1';
+const CACHE = 'cargas-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,16 +17,28 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Rede primeiro (pega atualizações), cache se estiver sem internet.
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(
-    fetch(e.request)
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    // Abrir o app (navegação) sempre usa a página principal guardada.
+    const key = req.mode === 'navigate' ? './' : req;
+    const cached = await cache.match(key, { ignoreSearch: true });
+
+    const update = fetch(req)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        if (res && res.ok) cache.put(key, res.clone());
         return res;
       })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }))
-  );
+      .catch(() => null);
+
+    if (cached) {
+      e.waitUntil(update); // atualiza em segundo plano, sem fazer você esperar
+      return cached;
+    }
+    const fresh = await update;
+    return fresh || new Response('Sem conexão', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  })());
 });
